@@ -3,16 +3,29 @@
 import { useEffect, useRef } from "react";
 import {
   GeolocateControl,
+  getVersion,
   LngLatBounds,
   Map as MapLibreMap,
   Marker,
   NavigationControl,
   Popup,
+  setWorkerUrl,
   type StyleSpecification,
 } from "maplibre-gl";
 import type { Place } from "@/lib/types/place";
 
 const CDMX_CENTER: [number, number] = [-99.1332, 19.4326];
+
+// Turbopack no emite el módulo hermano que importa el worker de MapLibre v6.
+// Usamos la copia servida desde public/ (scripts/copy-maplibre-worker.mjs).
+if (typeof window !== "undefined") {
+  setWorkerUrl(
+    new URL(
+      `/vendor/maplibre-gl/maplibre-gl-worker.mjs?v=${getVersion()}`,
+      window.location.origin,
+    ).toString(),
+  );
+}
 
 function safeHttpUrl(value: string): string | null {
   try {
