@@ -1,0 +1,81 @@
+# Mayoreo CDMX
+
+PWA personal para guardar, clasificar y encontrar proveedores y mayoristas en la Ciudad de México. Stack: Next.js 16 (App Router, TypeScript, Tailwind v4), Supabase (Postgres + PostGIS, Auth, Storage), MapLibre GL JS, Serwist + IndexedDB para offline.
+
+El documento de producto está en [`PROYECTO_MAYOREO_CDMX.md`](./PROYECTO_MAYOREO_CDMX.md).
+
+## Comandos
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run lint
+npm run typecheck
+npm run build
+```
+
+## Configuración inicial (Fase 0)
+
+1. Crea un proyecto en [Supabase](https://supabase.com/dashboard) (región cercana, ej. `us-east-1`).
+2. En **SQL Editor**, ejecuta el contenido de [`supabase/migrations/0001_init.sql`](./supabase/migrations/0001_init.sql). Esto crea `categories`, `places`, triggers de `geom`/`updated_at`, RLS y las categorías por defecto.
+3. En **Project Settings → API**, copia `Project URL` y la llave `anon public`.
+4. Copia `.env.example` a `.env.local` y colócalos:
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+   ```
+
+   Nunca uses la llave `service_role` en variables `NEXT_PUBLIC_*` ni la subas al repo.
+
+5. En **Authentication → Users**, crea tu usuario administrador manualmente (correo + contraseña). No hay pantalla de registro.
+6. En **Authentication → Providers → Email**, desactiva **Allow new users to sign up** para que nadie más pueda registrarse (la recuperación de contraseña sigue funcionando).
+7. En **Authentication → URL Configuration**:
+   - `Site URL`: `http://localhost:3000` (luego cámbialo por tu URL de Vercel).
+   - `Redirect URLs`: agrega `http://localhost:3000/auth/confirm` y, cuando despliegues, `https://tu-dominio.vercel.app/auth/confirm`.
+
+### Recuperación de contraseña
+
+El flujo es `/forgot-password` → correo con enlace → `/auth/confirm` → `/reset-password`.
+
+Por defecto Supabase manda el enlace con `{{ .ConfirmationURL }}`, que funciona en el mismo navegador donde pediste el cambio. Para que funcione aunque abras el correo en otro dispositivo, edita la plantilla **Reset Password** en Supabase (**Authentication → Email Templates**) y usa:
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password">
+  Restablecer contraseña
+</a>
+```
+
+El correo integrado de Supabase tiene límites estrictos de envío (apto para pruebas). Para uso diario fiable, configura un SMTP propio gratis (por ejemplo Resend o Brevo) en **Authentication → SMTP Settings**.
+
+## Flujo de trabajo Git / DevOps
+
+Ramas:
+
+- `main`: rama por defecto del repositorio; siempre estable y sincronizada con lo último liberado.
+- `develop`: integración diaria; aquí se integran features y fases nuevas.
+- `test`: QA/staging; se promueve desde `develop` cuando está listo para probar.
+- `prod`: producción; solo recibe cambios desde `test` ya verificado. En Vercel, configurar `prod` como Production Branch.
+
+Flujo recomendado: `feature/*` desde `develop` → PR a `develop` → promoción `develop` → `test` → `prod` → sincronizar `main` con `prod`. No trabajar directo sobre `main`, `test` ni `prod`.
+
+Commits con [Conventional Commits](https://www.conventionalcommits.org/) en imperativo y con alcance cuando ayude:
+
+```text
+feat(mapa): agregar pines de proveedores desde Supabase
+fix(auth): corregir redirección tras recuperar contraseña
+docs: documentar flujo de ramas
+chore: actualizar dependencias
+test: agregar pruebas de filtros por categoría
+```
+
+Un cambio lógico por commit. Antes de commitear: `npm run lint && npm run typecheck && npm run build`. Nunca subir `.env.local` ni llaves secretas.
+
+## Estado por fases
+
+- [x] **Fase 0** — Scaffold Next.js, esquema SQL con RLS, auth con recuperación de contraseña.
+- [ ] **Fase 1** — Mapa MapLibre en CDMX con pines desde Supabase.
+- [ ] **Fase 2** — CRUD de lugares, fotos a Storage, filtros por categoría.
+- [ ] **Fase 3** — "Guardar aquí" con geolocalización.
+- [ ] **Fase 4** — PWA offline con Serwist + IndexedDB + Background Sync.
+- [ ] **Fase 5** — Nominatim y exportación JSON.
