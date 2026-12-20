@@ -71,10 +71,14 @@ test: agregar pruebas de filtros por categoría
 
 Un cambio lógico por commit. Antes de commitear: `npm run lint && npm run typecheck && npm run build`. Nunca subir `.env.local` ni llaves secretas.
 
+## Datos de prueba (Fase 1)
+
+Para ver pines en el mapa sin esperar al CRUD, ejecuta [`supabase/seed/phase1_test_places.sql`](./supabase/seed/phase1_test_places.sql) en el **SQL Editor** después de la migración. Inserta 3 lugares de ejemplo para tu usuario admin (no duplica si ya existen por nombre). Para borrarlos luego: `delete from public.places where name in (...)` o desde Table Editor.
+
 ## Estado por fases
 
 - [x] **Fase 0** — Scaffold Next.js, esquema SQL con RLS, auth con recuperación de contraseña.
-- [ ] **Fase 1** — Mapa MapLibre en CDMX con pines desde Supabase.
+- [x] **Fase 1** — Mapa MapLibre (tiles OSM) centrado en CDMX, pines por categoría desde `places`, popup con datos y enlace a Google Maps, geolocalización y zoom.
 - [ ] **Fase 2** — CRUD de lugares, fotos a Storage, filtros por categoría.
 - [ ] **Fase 3** — "Guardar aquí" con geolocalización.
 - [ ] **Fase 4** — PWA offline con Serwist + IndexedDB + Background Sync.
