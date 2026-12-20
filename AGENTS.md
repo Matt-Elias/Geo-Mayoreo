@@ -19,7 +19,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 # Geo-Mayoreo
 
 ## Current state
-- Next.js 16 (App Router, TypeScript, Tailwind v4, Turbopack) scaffold in `src/`. Fase 0 (auth + DB schema) done; map/places are Fase 1+.
+- Next.js 16 (App Router, TypeScript, Tailwind v4, Turbopack) scaffold in `src/`. Fase 0 (auth + DB schema) and Fase 1 (MapLibre map with pins from `places`) done; CRUD/filters are Fase 2+.
+- Map lives in `src/components/places-map.tsx` (client-only, loaded via `places-map-dynamic.tsx` with `ssr: false`); MapLibre CSS is imported in `src/app/layout.tsx`. Uses OSM raster tiles and HTML markers (no symbol layers, so no glyphs needed). Popups are built with DOM `textContent` (no `setHTML`) to avoid XSS.
+- MapLibre GL JS is v6 under Next 16 Turbopack: its worker fails unless served from `public/vendor/maplibre-gl/` (copied from `node_modules` by `scripts/copy-maplibre-worker.mjs` on postinstall/predev/prebuild, gitignored) and pointed to with `setWorkerUrl()` at module scope in `places-map.tsx`. Don't remove that or the `vendor/` exclusion in `src/proxy.ts`. Missing worker produces `Worker failed to load` / blank or basemap-only map.
+- `supabase/seed/phase1_test_places.sql` inserts 3 sample places for the first `auth.users` row; optional for manual map testing.
 - `PROYECTO_MAYOREO_CDMX.md` is the product spec (Spanish). The UI/content is in Spanish.
 - `supabase/migrations/0001_init.sql` is the source of truth for DB schema; apply it in the Supabase SQL Editor. Tables: `categories` (global, seeded), `places` (per-user, RLS by `auth.uid() = user_id`).
 
