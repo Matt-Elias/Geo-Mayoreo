@@ -9,6 +9,7 @@ import {
   type ChangeEvent,
 } from "react";
 import { useRouter } from "next/navigation";
+import LocationChoiceModal from "@/components/location-choice-modal";
 import PlaceFormModal from "@/components/place-form-modal";
 import PlacesMap from "@/components/places-map-dynamic";
 import {
@@ -119,6 +120,16 @@ export default function Home() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [locatingHere, setLocatingHere] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const [locationChoice, setLocationChoice] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [locationChoiceError, setLocationChoiceError] = useState<string | null>(
+    null,
+  );
+  const [savingPending, setSavingPending] = useState(false);
   const objectUrlRef = useRef<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const photoTargetRef = useRef<Place | null>(null);
@@ -248,6 +259,11 @@ export default function Home() {
       return !hiddenCategoryIds.has(place.category_id);
     });
   }, [places, hiddenCategoryIds]);
+
+  const pendingCount = useMemo(
+    () => places.filter((place) => place.status === "pendiente").length,
+    [places],
+  );
 
   function toggleCategory(categoryId: string) {
     setHiddenCategoryIds((prev) => {
@@ -549,11 +565,102 @@ export default function Home() {
     [],
   );
 
+  function handleSaveHere() {
+    if (locatingHere || savingPending) return;
+    setGeoError(null);
+    if (!("geolocation" in navigator)) {
+      setGeoError("Tu navegador no permite usar la geolocalización.");
+      return;
+    }
+    setLocatingHere(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocatingHere(false);
+        setLocationChoiceError(null);
+        setLocationChoice({
+          latitude: Number(position.coords.latitude.toFixed(6)),
+          longitude: Number(position.coords.longitude.toFixed(6)),
+        });
+      },
+      (error) => {
+        setLocatingHere(false);
+        if (error.code === error.PERMISSION_DENIED) {
+          setGeoError(
+            "Permiso de ubicación denegado. Actívalo en los ajustes del navegador e intenta de nuevo.",
+          );
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          setGeoError(
+            "No se pudo obtener tu ubicación. Verifica que el GPS esté activado.",
+          );
+        } else if (error.code === error.TIMEOUT) {
+          setGeoError(
+            "Se agotó el tiempo para obtener tu ubicación. Intenta de nuevo.",
+          );
+        } else {
+          setGeoError("No se pudo obtener tu ubicación. Intenta de nuevo.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  }
+
+  function handleFillNow() {
+    if (!locationChoice) return;
+    clearObjectUrl();
+    const nextDraft = createEmptyDraft();
+    nextDraft.latitude = locationChoice.latitude.toFixed(6);
+    nextDraft.longitude = locationChoice.longitude.toFixed(6);
+    setEditingPlace(null);
+    setDraft(nextDraft);
+    setFormError(null);
+    setIsPicking(false);
+    setLocationChoice(null);
+    setLocationChoiceError(null);
+    setFormOpen(true);
+  }
+
+  async function handleFillLater() {
+    if (!locationChoice || savingPending || !userId) return;
+    setSavingPending(true);
+    setLocationChoiceError(null);
+    const supabase = createClient();
+    try {
+      const { error } = await supabase.from("places").insert({
+        user_id: userId,
+        latitude: locationChoice.latitude,
+        longitude: locationChoice.longitude,
+        status: "pendiente",
+      });
+      if (error) {
+        console.error("Error al guardar lugar pendiente:", error.message);
+        setLocationChoiceError(
+          "No se pudo guardar el lugar pendiente. Intenta de nuevo.",
+        );
+        return;
+      }
+      setLocationChoice(null);
+      await loadPlaces();
+    } catch (error) {
+      console.error("Error inesperado al guardar lugar pendiente:", error);
+      setLocationChoiceError(
+        "Ocurrió un error inesperado al guardar. Intenta de nuevo.",
+      );
+    } finally {
+      setSavingPending(false);
+    }
+  }
+
+  const closeLocationChoice = useCallback(() => {
+    setLocationChoice(null);
+    setLocationChoiceError(null);
+  }, []);
+
   async function handleSavePlace() {
     if (!draft || saving || !userId) return;
 
+    const editingPending = editingPlace?.status === "pendiente";
     const name = draft.name.trim();
-    if (!name) {
+    if (!name && !editingPending) {
       setFormError("Escribe un nombre para el lugar.");
       return;
     }
@@ -618,7 +725,7 @@ export default function Home() {
         uploadedPath ?? (keepExistingPhoto ? draft.existingPhotoPath : null);
 
       const payload = {
-        name,
+        name: name || null,
         category_id: draft.category_id || null,
         type: draft.type || null,
         market_name: draft.market_name.trim() || null,
@@ -629,14 +736,22 @@ export default function Home() {
         photo_url: photoPath,
       };
 
+      const nextStatus = editingPlace
+        ? editingPending
+          ? name
+            ? "completo"
+            : "pendiente"
+          : editingPlace.status
+        : "completo";
+
       const { error: saveError } = editingPlace
         ? await supabase
             .from("places")
-            .update({ ...payload, status: editingPlace.status })
+            .update({ ...payload, status: nextStatus })
             .eq("id", editingPlace.id)
         : await supabase
             .from("places")
-            .insert({ ...payload, user_id: userId, status: "completo" });
+            .insert({ ...payload, user_id: userId, status: nextStatus });
 
       if (saveError) {
         console.error("Error al guardar lugar:", saveError.message);
@@ -727,6 +842,12 @@ export default function Home() {
     draftLatitude <= 90 &&
     draftLongitude >= -180 &&
     draftLongitude <= 180;
+  const previewLatitude = hasDraftCoords
+    ? draftLatitude
+    : (locationChoice?.latitude ?? null);
+  const previewLongitude = hasDraftCoords
+    ? draftLongitude
+    : (locationChoice?.longitude ?? null);
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden">
@@ -746,13 +867,27 @@ export default function Home() {
             </p>
           )}
         </div>
-        <button
-          onClick={handleSignOut}
-          disabled={signingOut}
-          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-800"
-        >
-          {signingOut ? "Saliendo..." : "Cerrar sesión"}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {pendingCount > 0 && (
+            <span
+              title="Lugares pendientes por completar"
+              className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200"
+            >
+              <span className="sm:hidden">{pendingCount} pend.</span>
+              <span className="hidden sm:inline">
+                {pendingCount} pendiente{pendingCount === 1 ? "" : "s"} por
+                completar
+              </span>
+            </span>
+          )}
+          <button
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            {signingOut ? "Saliendo..." : "Cerrar sesión"}
+          </button>
+        </div>
       </header>
 
       {(categories.length > 0 || categoriesError) && (
@@ -809,8 +944,8 @@ export default function Home() {
         <PlacesMap
           places={visiblePlaces}
           pickMode={isPicking}
-          draftLatitude={hasDraftCoords ? draftLatitude : null}
-          draftLongitude={hasDraftCoords ? draftLongitude : null}
+          draftLatitude={previewLatitude}
+          draftLongitude={previewLongitude}
           onPickLocation={handlePickLocation}
           onEditPlace={handleEditPlace}
           onDeletePlace={handleDeletePlace}
@@ -818,11 +953,30 @@ export default function Home() {
           onRemovePhoto={handleRemovePhotoDirect}
         />
 
-        {(loadingPlaces || photoBusy) && (
+        {(loadingPlaces || photoBusy || locatingHere) && (
           <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center">
             <p className="rounded-full bg-white px-4 py-1.5 text-sm text-zinc-700 shadow dark:bg-zinc-900 dark:text-zinc-200">
-              {photoBusy ? "Actualizando foto..." : "Cargando lugares..."}
+              {locatingHere
+                ? "Obteniendo ubicación..."
+                : photoBusy
+                  ? "Actualizando foto..."
+                  : "Cargando lugares..."}
             </p>
+          </div>
+        )}
+
+        {geoError && (
+          <div className="absolute inset-x-4 top-4 z-30 flex justify-center">
+            <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow dark:bg-amber-950 dark:text-amber-100">
+              <span>{geoError}</span>
+              <button
+                type="button"
+                onClick={() => setGeoError(null)}
+                className="font-medium underline"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         )}
 
@@ -862,7 +1016,7 @@ export default function Home() {
             <div className="pointer-events-none absolute inset-x-4 bottom-24 z-10 flex justify-center">
               <p className="max-w-sm rounded-xl bg-white/95 px-4 py-2.5 text-center text-sm text-zinc-700 shadow dark:bg-zinc-900/95 dark:text-zinc-200">
                 Aún no tienes lugares guardados. Toca &quot;Nuevo lugar&quot;
-                para agregar el primero.
+                o &quot;Guardar aquí&quot; para agregar el primero.
               </p>
             </div>
           )}
@@ -879,18 +1033,45 @@ export default function Home() {
           )}
 
         {!isPicking && (
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="absolute bottom-6 right-4 z-20 rounded-full bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-zinc-800 active:scale-95 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-          >
-            + Nuevo lugar
-          </button>
+          <div className="absolute bottom-6 right-4 z-20 flex flex-col items-end gap-2">
+            <button
+              type="button"
+              onClick={handleSaveHere}
+              disabled={locatingHere || savingPending}
+              className="flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-zinc-800 active:scale-95 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-4 w-4"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"
+                />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+              {locatingHere ? "Obteniendo..." : "Guardar aquí"}
+            </button>
+            <button
+              type="button"
+              onClick={openCreateForm}
+              disabled={locatingHere}
+              className="rounded-full border border-zinc-300 bg-white px-4 py-3 text-sm font-semibold text-zinc-800 shadow-lg transition hover:bg-zinc-100 active:scale-95 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            >
+              + Nuevo lugar
+            </button>
+          </div>
         )}
 
         {formOpen && !isPicking && draft && (
           <PlaceFormModal
             mode={editingPlace ? "edit" : "create"}
+            isPending={editingPlace?.status === "pendiente"}
             draft={draft}
             categories={categories}
             saving={saving}
@@ -901,6 +1082,18 @@ export default function Home() {
             onPickOnMap={handlePickOnMap}
             onClose={closeForm}
             onSubmit={handleSavePlace}
+          />
+        )}
+
+        {locationChoice && (
+          <LocationChoiceModal
+            latitude={locationChoice.latitude}
+            longitude={locationChoice.longitude}
+            saving={savingPending}
+            error={locationChoiceError}
+            onFillNow={handleFillNow}
+            onFillLater={handleFillLater}
+            onClose={closeLocationChoice}
           />
         )}
       </section>
