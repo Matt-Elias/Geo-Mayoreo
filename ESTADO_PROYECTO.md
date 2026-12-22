@@ -8,8 +8,8 @@ Este documento resume dónde nos quedamos para retomar sin perder contexto. No c
 
 - **Repo:** `https://github.com/Matt-Elias/Geo-Mayoreo` (cuenta GitHub `Matt-Elias`).
 - **Fases completadas:** Fase 0 (auth + Supabase + esquema), Fase 1 (mapa MapLibre con pines) y Fase 2 (CRUD de lugares, fotos privadas en Storage y filtros por categoría).
-- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 completada y probada; se integra a `develop` mediante el PR #2. `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
-- **Estado local:** rama `develop` tras merge del PR #2; `.env.local` configurado; app probada localmente con login, 3 pines de ejemplo, CRUD de lugares, fotos privadas (subir/cambiar/quitar), filtros y agrupación de pines.
+- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 mergeada en `develop` mediante PR #2 (merge commit `113d3e0`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
+- **Estado local:** rama `develop`, limpia y sincronizada con `origin/develop`; `.env.local` configurado; Fase 2 probada en local con login, 3 pines de ejemplo, CRUD de lugares, fotos privadas (subir/cambiar/quitar desde modal y desde popup con botones funcionando), filtros y agrupación de pines.
 - **Siguiente fase:** Fase 3 — botón "Guardar aquí" con `navigator.geolocation` y flujo "llenar ahora / llenar después" con estado `pendiente`.
 
 ## Configuración ya hecha (no repetir)
@@ -89,7 +89,8 @@ npm run build
 
 ## Próximos pasos
 
-### Fase 2 (completada; PR #2 a `develop`)
+### Fase 2 (completada y mergeada en `develop`)
+- Mergeada con PR #2 (merge commit `113d3e0`); rama `feature/fase-2-crud` eliminada en local y remoto.
 - Formulario crear/editar/eliminar lugares (nombre, categoría, tipo, mercado, notas, URL Google Maps, coordenadas, foto).
 - Selección de ubicación con clic en el mapa o GPS del navegador.
 - Bucket privado de fotos con RLS y URLs firmadas.
@@ -98,10 +99,12 @@ npm run build
 - Cambiar/agregar foto y quitar foto directo desde el popup del pin, además del modal de editar.
 - CRUD de categorías queda pendiente para después.
 
-### Fase 3
+### Fase 3 (siguiente; rama `feature/fase-3-geolocalizacion`)
 
-- Botón flotante "Guardar aquí" con `navigator.geolocation`.
-- Flujo "llenar ahora / llenar después" con estado `pendiente`.
+- Botón flotante "Guardar aquí" con `navigator.geolocation.getCurrentPosition`.
+- Flujo "Llenar ahora / Llenar después" con estado `pendiente` en Supabase (online; la cola local offline con IndexedDB llega en Fase 4).
+- Pines pendientes diferenciados en el mapa y forma de completarlos después desde el popup/edición.
+- Manejo de permisos y errores de geolocalización (permiso denegado, sin GPS, timeout).
 
 ### Fase 4
 
