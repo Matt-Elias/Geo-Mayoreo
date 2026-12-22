@@ -30,6 +30,32 @@ function getPhotoExtension(file: File): string {
   return "jpg";
 }
 
+type StorageUploadError = {
+  message?: string;
+  code?: string;
+  statusCode?: string | number;
+  error?: string;
+};
+
+function describePhotoUploadError(error: StorageUploadError): string {
+  const message = error.message ?? "";
+  const code = String(error.code ?? error.statusCode ?? "");
+
+  if (code === "NoSuchBucket" || /bucket not found/i.test(message)) {
+    return "No se encontró el bucket place-photos. Ejecuta supabase/migrations/0002_storage.sql en el SQL Editor de Supabase y vuelve a intentar.";
+  }
+  if (code === "42501" || /row-level security/i.test(message)) {
+    return "Supabase rechazó la subida por permisos (RLS). Revisa las políticas de storage.objects de 0002_storage.sql.";
+  }
+  if (/exceeded the maximum allowed size|payload too large/i.test(message)) {
+    return "La foto supera el límite de tamaño del bucket (10 MB).";
+  }
+  if (/mime type/i.test(message)) {
+    return "El formato de la foto no está permitido por el bucket.";
+  }
+  return `No se pudo subir la foto: ${message || "error desconocido"}.`;
+}
+
 function createEmptyDraft(): PlaceDraft {
   return {
     name: "",
@@ -424,8 +450,8 @@ export default function Home() {
             upsert: false,
           });
         if (uploadError) {
-          console.error("Error al subir la foto:", uploadError.message);
-          setFormError("No se pudo subir la foto. Intenta de nuevo.");
+          console.error("Error al subir la foto:", uploadError);
+          setFormError(describePhotoUploadError(uploadError));
           return;
         }
         uploadedPath = path;
