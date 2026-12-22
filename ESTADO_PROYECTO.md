@@ -8,7 +8,7 @@ Este documento resume dónde nos quedamos para retomar sin perder contexto. No c
 
 - **Repo:** `https://github.com/Matt-Elias/Geo-Mayoreo` (cuenta GitHub `Matt-Elias`).
 - **Fases completadas:** Fase 0 (auth + Supabase + esquema), Fase 1 (mapa MapLibre con pines) y Fase 2 (CRUD de lugares, fotos privadas en Storage y filtros por categoría).
-- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 implementada en la rama `feature/fase-2-crud` (pendiente de PR y merge a `develop`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
+- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 implementada en la rama `feature/fase-2-crud` (PR #2 abierto hacia `develop`, pendiente de review/merge). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
 - **Estado local:** rama `feature/fase-2-crud`; `.env.local` configurado; app probada localmente con login y 3 pines de ejemplo visibles.
 - **Siguiente fase:** Fase 3 — botón "Guardar aquí" con `navigator.geolocation` y flujo "llenar ahora / llenar después" con estado `pendiente`.
 
