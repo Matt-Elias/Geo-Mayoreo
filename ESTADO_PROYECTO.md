@@ -69,7 +69,7 @@ npm run build
 
 - `src/app/login`, `forgot-password`, `reset-password`, `auth/confirm`: flujo de auth con Supabase SSR.
 - `src/lib/supabase/`: clientes browser/server y refresco de sesión; `src/proxy.ts`: protección de rutas (Next 16 usa `proxy.ts`, no `middleware.ts`).
-- `src/components/places-map.tsx`: mapa MapLibre v6 con tiles OSM, marcadores HTML por color de categoría, popups seguros (`textContent`), foto firmada, botones Editar/Eliminar, geolocalización, modo de selección de ubicación y marcador de borrador.
+- `src/components/places-map.tsx`: mapa MapLibre v6 con tiles OSM, marcadores HTML por color de categoría (área táctil de 44 px y agrupación con contador cuando los pines quedan a ≤ 56 px en pantalla; al tocar un grupo hace zoom), popups seguros (`textContent`), foto firmada, botones Editar/Eliminar, geolocalización, modo de selección de ubicación y marcador de borrador.
 - `src/components/place-form-modal.tsx`: modal Tailwind adaptable a móvil para crear/editar lugares (nombre, categoría, tipo, mercado, URL de Google Maps, notas, coordenadas, GPS y foto).
 - `src/app/page.tsx`: carga de lugares/categorías, URLs firmadas de fotos, filtros por categoría, CRUD contra Supabase y manejo de fotos (subir/reemplazar/quitar).
 - `src/lib/storage.ts`: constantes del bucket privado `place-photos` (límite 10 MB, tipos permitidos, vigencia de URL firmada 24 h).
@@ -95,6 +95,7 @@ npm run build
 - Selección de ubicación con clic en el mapa o GPS del navegador.
 - Bucket privado de fotos con RLS y URLs firmadas.
 - Filtros por categoría con checkboxes.
+- Pines con área táctil de 44 px y agrupación por cercanía en pantalla (círculo con contador; al tocarlo hace zoom) para facilitar el clic al alejar el mapa.
 - CRUD de categorías queda pendiente para después.
 
 ### Fase 3

@@ -79,7 +79,7 @@ Para ver pines en el mapa sin esperar al CRUD, ejecuta [`supabase/seed/phase1_te
 
 - [x] **Fase 0** — Scaffold Next.js, esquema SQL con RLS, auth con recuperación de contraseña.
 - [x] **Fase 1** — Mapa MapLibre (tiles OSM) centrado en CDMX, pines por categoría desde `places`, popup con datos y enlace a Google Maps, geolocalización y zoom.
-- [x] **Fase 2** — CRUD de lugares (modal adaptable a móvil, selección de ubicación en mapa o GPS), fotos en bucket privado de Supabase Storage con URLs firmadas, y filtros por categoría con checkboxes.
+- [x] **Fase 2** — CRUD de lugares (modal adaptable a móvil, selección de ubicación en mapa o GPS), fotos en bucket privado de Supabase Storage con URLs firmadas, filtros por categoría con checkboxes y pines con área táctil ampliada/agrupados al alejar el mapa.
 - [ ] **Fase 3** — "Guardar aquí" con geolocalización.
 - [ ] **Fase 4** — PWA offline con Serwist + IndexedDB + Background Sync.
 - [ ] **Fase 5** — Nominatim y exportación JSON.
