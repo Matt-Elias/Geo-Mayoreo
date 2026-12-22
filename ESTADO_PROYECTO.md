@@ -8,9 +8,9 @@ Este documento resume dónde nos quedamos para retomar sin perder contexto. No c
 
 - **Repo:** `https://github.com/Matt-Elias/Geo-Mayoreo` (cuenta GitHub `Matt-Elias`).
 - **Fases completadas:** Fase 0 (auth + Supabase + esquema), Fase 1 (mapa MapLibre con pines) y Fase 2 (CRUD de lugares, fotos privadas en Storage y filtros por categoría).
-- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 mergeada en `develop` mediante PR #2 (merge commit `113d3e0`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
-- **Estado local:** rama `develop`, limpia y sincronizada con `origin/develop`; `.env.local` configurado; Fase 2 probada en local con login, 3 pines de ejemplo, CRUD de lugares, fotos privadas (subir/cambiar/quitar desde modal y desde popup con botones funcionando), filtros y agrupación de pines.
-- **Siguiente fase:** Fase 3 — botón "Guardar aquí" con `navigator.geolocation` y flujo "llenar ahora / llenar después" con estado `pendiente`.
+- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 mergeada en `develop` mediante PR #2 (merge commit `113d3e0`). Fase 3 implementada en `feature/fase-3-geolocalizacion` (pendiente de prueba y PR a `develop`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
+- **Estado local:** rama `feature/fase-3-geolocalizacion`; `.env.local` configurado; Fase 2 probada en local con login, 3 pines de ejemplo, CRUD de lugares, fotos privadas (subir/cambiar/quitar desde modal y desde popup con botones funcionando), filtros y agrupación de pines.
+- **Siguiente fase:** Fase 4 — PWA offline con Serwist, IndexedDB (`idb`), Background Sync y cache de tiles.
 
 ## Configuración ya hecha (no repetir)
 
@@ -68,8 +68,9 @@ npm run build
 - `src/app/login`, `forgot-password`, `reset-password`, `auth/confirm`: flujo de auth con Supabase SSR.
 - `src/lib/supabase/`: clientes browser/server y refresco de sesión; `src/proxy.ts`: protección de rutas (Next 16 usa `proxy.ts`, no `middleware.ts`).
 - `src/components/places-map.tsx`: mapa MapLibre v6 con tiles OSM, marcadores HTML por color de categoría (área táctil de 44 px y agrupación con contador cuando los pines quedan a ≤ 56 px en pantalla; al tocar un grupo hace zoom), popups seguros (`textContent`), foto firmada, botones Editar / Agregar o Cambiar foto / Quitar foto / Eliminar, geolocalización, modo de selección de ubicación y marcador de borrador.
-- `src/components/place-form-modal.tsx`: modal Tailwind adaptable a móvil para crear/editar lugares (nombre, categoría, tipo, mercado, URL de Google Maps, notas, coordenadas, GPS y foto).
-- `src/app/page.tsx`: carga de lugares/categorías, URLs firmadas de fotos, filtros por categoría, CRUD contra Supabase y manejo de fotos (subir/reemplazar/quitar tanto desde el modal como directo desde el popup del pin con un `<input type="file">` oculto).
+- `src/components/place-form-modal.tsx`: modal Tailwind adaptable a móvil para crear/editar/completar lugares (nombre, categoría, tipo, mercado, URL de Google Maps, notas, coordenadas, GPS y foto).
+- `src/components/location-choice-modal.tsx`: mini modal tras "Guardar aquí" con coordenadas capturadas y opciones "Llenar ahora" / "Llenar después".
+- `src/app/page.tsx`: carga de lugares/categorías, URLs firmadas de fotos, filtros por categoría, CRUD contra Supabase, manejo de fotos (subir/reemplazar/quitar tanto desde el modal como directo desde el popup del pin con un `<input type="file">` oculto), geolocalización "Guardar aquí", lugares pendientes y contador de pendientes.
 - `src/lib/storage.ts`: constantes del bucket privado `place-photos` (límite 10 MB, tipos permitidos, vigencia de URL firmada 24 h).
 - `supabase/migrations/0002_storage.sql`: bucket privado `place-photos` y políticas RLS en `storage.objects` por carpeta de usuario. `places.photo_url` guarda la **ruta** del objeto (no una URL pública).
 - `scripts/copy-maplibre-worker.mjs`: copia `maplibre-gl-worker.mjs` y `maplibre-gl-shared.mjs` a `public/vendor/maplibre-gl/` (ignorado por Git). Necesario por bug de worker de MapLibre v6 con Turbopack; `setWorkerUrl()` está en `places-map.tsx`.
@@ -99,12 +100,15 @@ npm run build
 - Cambiar/agregar foto y quitar foto directo desde el popup del pin, además del modal de editar.
 - CRUD de categorías queda pendiente para después.
 
-### Fase 3 (siguiente; rama `feature/fase-3-geolocalizacion`)
+### Fase 3 (implementada en `feature/fase-3-geolocalizacion`; pendiente de prueba y merge)
 
-- Botón flotante "Guardar aquí" con `navigator.geolocation.getCurrentPosition`.
-- Flujo "Llenar ahora / Llenar después" con estado `pendiente` en Supabase (online; la cola local offline con IndexedDB llega en Fase 4).
-- Pines pendientes diferenciados en el mapa y forma de completarlos después desde el popup/edición.
-- Manejo de permisos y errores de geolocalización (permiso denegado, sin GPS, timeout).
+- Botón flotante "Guardar aquí" junto a "+ Nuevo lugar", con `navigator.geolocation.getCurrentPosition`. Muestra "Obteniendo ubicación..." y errores claros (permiso denegado, GPS no disponible, timeout).
+- Mini modal/bottom sheet "Ubicación capturada" (`src/components/location-choice-modal.tsx`) con coordenadas y opciones **Llenar ahora** (abre el modal de lugar con lat/long prellenadas) y **Llenar después** (inserta en Supabase con solo coordenadas y `status: 'pendiente'`).
+- Pines pendientes diferenciados: punto ámbar con borde punteado en el mapa, popup con etiqueta "Pendiente de completar" y botón "Completar"; los clústeres con pendientes llevan anillo ámbar.
+- Contador de pendientes en el header ("N pendientes por completar" / "N pend." en móvil).
+- Edición de pendientes (`src/components/place-form-modal.tsx`): permite guardar sin nombre (sigue `pendiente`); al agregar nombre y guardar pasa a `completo` (botón "Guardar y completar" / "Guardar pendiente"). Los lugares completos siguen exigiendo nombre.
+- Sin migración SQL nueva: `places.status`, `name` y `category_id` ya lo soportaban desde `0001_init.sql`.
+- La cola offline en IndexedDB (cuando no hay red) queda para Fase 4.
 
 ### Fase 4
 

@@ -10,6 +10,7 @@ import type { PlaceDraft } from "@/lib/types/place";
 
 type PlaceFormModalProps = {
   mode: "create" | "edit";
+  isPending?: boolean;
   draft: PlaceDraft;
   categories: Category[];
   saving: boolean;
@@ -39,6 +40,7 @@ const secondaryButtonClass =
 
 export default function PlaceFormModal({
   mode,
+  isPending = false,
   draft,
   categories,
   saving,
@@ -120,7 +122,11 @@ export default function PlaceFormModal({
               id="place-form-title"
               className="text-base font-semibold text-zinc-900 dark:text-zinc-100"
             >
-              {mode === "edit" ? "Editar lugar" : "Nuevo lugar"}
+              {mode === "edit"
+                ? isPending
+                  ? "Completar lugar"
+                  : "Editar lugar"
+                : "Nuevo lugar"}
             </h2>
             <button
               type="button"
@@ -140,6 +146,13 @@ export default function PlaceFormModal({
                 className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200"
               >
                 {error}
+              </p>
+            )}
+
+            {isPending && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                Este lugar está pendiente de completar. Agrega un nombre para
+                marcarlo como completo; si lo dejas vacío, seguirá pendiente.
               </p>
             )}
 
@@ -400,7 +413,11 @@ export default function PlaceFormModal({
               {saving
                 ? "Guardando..."
                 : mode === "edit"
-                  ? "Guardar cambios"
+                  ? isPending
+                    ? draft.name.trim()
+                      ? "Guardar y completar"
+                      : "Guardar pendiente"
+                    : "Guardar cambios"
                   : "Guardar lugar"}
             </button>
           </div>

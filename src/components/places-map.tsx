@@ -67,8 +67,18 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
 
   const title = document.createElement("p");
   title.className = "font-semibold";
-  title.textContent = place.name?.trim() || "Lugar sin nombre";
+  title.textContent =
+    place.name?.trim() ||
+    (place.status === "pendiente" ? "Lugar pendiente" : "Lugar sin nombre");
   root.appendChild(title);
+
+  if (place.status === "pendiente") {
+    const statusEl = document.createElement("span");
+    statusEl.className =
+      "inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800";
+    statusEl.textContent = "Pendiente de completar";
+    root.appendChild(statusEl);
+  }
 
   const meta = [place.type, place.market_name, place.categories?.name].filter(
     Boolean,
@@ -113,7 +123,8 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
       const editPlace = handlers.onEditPlace;
       const editButton = document.createElement("button");
       editButton.type = "button";
-      editButton.textContent = "Editar";
+      editButton.textContent =
+        place.status === "pendiente" ? "Completar" : "Editar";
       editButton.className =
         "rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100";
       editButton.addEventListener("click", (event) => {
@@ -318,13 +329,24 @@ export default function PlacesMap({
         const { place } = group.points[0];
         const el = document.createElement("button");
         el.type = "button";
-        el.setAttribute("aria-label", place.name?.trim() || "Lugar guardado");
+        el.setAttribute(
+          "aria-label",
+          place.name?.trim() ||
+            (place.status === "pendiente"
+              ? "Lugar pendiente de completar"
+              : "Lugar guardado"),
+        );
         el.className = MARKER_HIT_SIZE_CLASS;
 
         const dot = document.createElement("span");
-        dot.className =
-          "block h-5 w-5 rounded-full border-2 border-white shadow-md transition-transform group-hover:scale-125 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
-        dot.style.backgroundColor = place.categories?.color ?? "#18181b";
+        if (place.status === "pendiente") {
+          dot.className =
+            "block h-5 w-5 rounded-full border-2 border-dashed border-amber-600 bg-amber-100 shadow-md transition-transform group-hover:scale-125 group-focus-visible:ring-2 group-focus-visible:ring-amber-600";
+        } else {
+          dot.className =
+            "block h-5 w-5 rounded-full border-2 border-white shadow-md transition-transform group-hover:scale-125 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
+          dot.style.backgroundColor = place.categories?.color ?? "#18181b";
+        }
         el.appendChild(dot);
 
         const popup = new Popup({
@@ -362,9 +384,14 @@ export default function PlacesMap({
       el.title = `${count} lugares aquí`;
       el.className = MARKER_HIT_SIZE_CLASS;
 
+      const hasPending = group.points.some(
+        ({ place }) => place.status === "pendiente",
+      );
+
       const badge = document.createElement("span");
-      badge.className =
-        "flex h-9 min-w-9 items-center justify-center rounded-full border-2 border-white bg-zinc-900 px-1.5 text-xs font-semibold text-white shadow-md transition-transform group-hover:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
+      badge.className = `flex h-9 min-w-9 items-center justify-center rounded-full border-2 border-white bg-zinc-900 px-1.5 text-xs font-semibold text-white shadow-md transition-transform group-hover:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900 ${
+        hasPending ? "ring-2 ring-amber-400 ring-offset-1" : ""
+      }`;
       badge.textContent = count > 99 ? "99+" : String(count);
       el.appendChild(badge);
 
