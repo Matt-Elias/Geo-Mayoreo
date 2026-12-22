@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import PlaceFormModal from "@/components/place-form-modal";
 import PlacesMap from "@/components/places-map-dynamic";
@@ -111,7 +118,11 @@ export default function Home() {
   const [isPicking, setIsPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const objectUrlRef = useRef<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoTargetRef = useRef<Place | null>(null);
+  const photoBusyRef = useRef(false);
 
   const clearObjectUrl = useCallback(() => {
     if (objectUrlRef.current) {
@@ -316,6 +327,151 @@ export default function Home() {
       }
 
       await loadPlaces();
+    },
+    [loadPlaces],
+  );
+
+  const requestPhotoChange = useCallback((place: Place) => {
+    if (photoBusyRef.current) return;
+    photoTargetRef.current = place;
+    const input = photoInputRef.current;
+    if (!input) return;
+    input.value = "";
+    input.click();
+  }, []);
+
+  async function handleDirectPhotoInputChange(
+    event: ChangeEvent<HTMLInputElement>,
+  ) {
+    const input = event.currentTarget;
+    const file = input.files?.[0] ?? null;
+    input.value = "";
+    const place = photoTargetRef.current;
+    photoTargetRef.current = null;
+    if (!file || !place || photoBusyRef.current) return;
+
+    if (!ALLOWED_PLACE_PHOTO_TYPES.includes(file.type)) {
+      setPlacesError("Formato de foto no válido. Usa JPG, PNG, WebP o GIF.");
+      return;
+    }
+    if (file.size > PLACE_PHOTO_MAX_BYTES) {
+      setPlacesError("La foto pesa más de 10 MB. Elige una más pequeña.");
+      return;
+    }
+    if (!userId) return;
+
+    photoBusyRef.current = true;
+    setPhotoBusy(true);
+    setPlacesError(null);
+    const supabase = createClient();
+    const newPath = `${userId}/${crypto.randomUUID()}.${getPhotoExtension(file)}`;
+    let uploaded = false;
+    let savedToDb = false;
+
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from(PLACE_PHOTOS_BUCKET)
+        .upload(newPath, file, {
+          contentType: file.type,
+          cacheControl: "3600",
+          upsert: false,
+        });
+      if (uploadError) {
+        console.error("Error al subir la foto:", uploadError);
+        setPlacesError(describePhotoUploadError(uploadError));
+        return;
+      }
+      uploaded = true;
+
+      const { error: updateError } = await supabase
+        .from("places")
+        .update({ photo_url: newPath })
+        .eq("id", place.id);
+      if (updateError) {
+        console.error("Error al actualizar la foto del lugar:", updateError);
+        setPlacesError(
+          "No se pudo guardar la foto en el lugar. Intenta de nuevo.",
+        );
+        return;
+      }
+      savedToDb = true;
+
+      if (place.photo_url && place.photo_url !== newPath) {
+        const { error: removeError } = await supabase.storage
+          .from(PLACE_PHOTOS_BUCKET)
+          .remove([place.photo_url]);
+        if (removeError) {
+          console.error(
+            "No se pudo eliminar la foto anterior:",
+            removeError.message,
+          );
+        }
+      }
+
+      await loadPlaces();
+    } catch (error) {
+      console.error("Error inesperado al actualizar la foto:", error);
+      setPlacesError("Ocurrió un error inesperado al actualizar la foto.");
+    } finally {
+      if (uploaded && !savedToDb) {
+        try {
+          const { error: cleanupError } = await supabase.storage
+            .from(PLACE_PHOTOS_BUCKET)
+            .remove([newPath]);
+          if (cleanupError) {
+            console.error(
+              "No se pudo limpiar la foto subida:",
+              cleanupError.message,
+            );
+          }
+        } catch (cleanupError) {
+          console.error("No se pudo limpiar la foto subida:", cleanupError);
+        }
+      }
+      photoBusyRef.current = false;
+      setPhotoBusy(false);
+    }
+  }
+
+  const handleRemovePhotoDirect = useCallback(
+    async (place: Place) => {
+      if (photoBusyRef.current) return;
+      const label = place.name?.trim() || "este lugar";
+      if (!window.confirm(`¿Quitar la foto de "${label}"?`)) return;
+
+      photoBusyRef.current = true;
+      setPhotoBusy(true);
+      setPlacesError(null);
+      const supabase = createClient();
+      try {
+        const { error } = await supabase
+          .from("places")
+          .update({ photo_url: null })
+          .eq("id", place.id);
+        if (error) {
+          console.error("Error al quitar la foto del lugar:", error.message);
+          setPlacesError("No se pudo quitar la foto. Intenta de nuevo.");
+          return;
+        }
+        if (place.photo_url) {
+          const { error: removeError } = await supabase.storage
+            .from(PLACE_PHOTOS_BUCKET)
+            .remove([place.photo_url]);
+          if (removeError) {
+            console.error(
+              "No se pudo eliminar la foto de Storage:",
+              removeError.message,
+            );
+          }
+        }
+        await loadPlaces();
+      } catch (error) {
+        console.error("Error inesperado al quitar la foto:", error);
+        setPlacesError("Ocurrió un error inesperado al quitar la foto.");
+      } finally {
+        photoBusyRef.current = false;
+        setPhotoBusy(false);
+      }
     },
     [loadPlaces],
   );
@@ -574,6 +730,13 @@ export default function Home() {
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden">
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept={ALLOWED_PLACE_PHOTO_TYPES.join(",")}
+        className="hidden"
+        onChange={handleDirectPhotoInputChange}
+      />
       <header className="z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950">
         <div className="min-w-0">
           <h1 className="font-semibold tracking-tight">Mayoreo CDMX</h1>
@@ -651,12 +814,14 @@ export default function Home() {
           onPickLocation={handlePickLocation}
           onEditPlace={handleEditPlace}
           onDeletePlace={handleDeletePlace}
+          onChangePhoto={requestPhotoChange}
+          onRemovePhoto={handleRemovePhotoDirect}
         />
 
-        {loadingPlaces && (
+        {(loadingPlaces || photoBusy) && (
           <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center">
             <p className="rounded-full bg-white px-4 py-1.5 text-sm text-zinc-700 shadow dark:bg-zinc-900 dark:text-zinc-200">
-              Cargando lugares...
+              {photoBusy ? "Actualizando foto..." : "Cargando lugares..."}
             </p>
           </div>
         )}

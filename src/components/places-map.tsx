@@ -43,6 +43,8 @@ function safeHttpUrl(value: string): string | null {
 type PopupHandlers = {
   onEditPlace?: (place: Place) => void;
   onDeletePlace?: (place: Place) => void;
+  onChangePhoto?: (place: Place) => void;
+  onRemovePhoto?: (place: Place) => void;
 };
 
 function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
@@ -98,9 +100,14 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
     }
   }
 
-  if (handlers.onEditPlace || handlers.onDeletePlace) {
+  if (
+    handlers.onEditPlace ||
+    handlers.onDeletePlace ||
+    handlers.onChangePhoto ||
+    handlers.onRemovePhoto
+  ) {
     const actions = document.createElement("div");
-    actions.className = "flex gap-2 pt-2";
+    actions.className = "flex flex-wrap gap-2 pt-2";
 
     if (handlers.onEditPlace) {
       const editPlace = handlers.onEditPlace;
@@ -114,6 +121,36 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
         editPlace(place);
       });
       actions.appendChild(editButton);
+    }
+
+    if (handlers.onChangePhoto) {
+      const changePhoto = handlers.onChangePhoto;
+      const changeButton = document.createElement("button");
+      changeButton.type = "button";
+      changeButton.textContent = place.photo_url
+        ? "Cambiar foto"
+        : "Agregar foto";
+      changeButton.className =
+        "rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100";
+      changeButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        changePhoto(place);
+      });
+      actions.appendChild(changeButton);
+    }
+
+    if (handlers.onRemovePhoto && place.photo_url) {
+      const removePhoto = handlers.onRemovePhoto;
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.textContent = "Quitar foto";
+      removeButton.className =
+        "rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50";
+      removeButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        removePhoto(place);
+      });
+      actions.appendChild(removeButton);
     }
 
     if (handlers.onDeletePlace) {
@@ -144,6 +181,8 @@ type PlacesMapProps = {
   onPickLocation?: (coords: { latitude: number; longitude: number }) => void;
   onEditPlace?: (place: Place) => void;
   onDeletePlace?: (place: Place) => void;
+  onChangePhoto?: (place: Place) => void;
+  onRemovePhoto?: (place: Place) => void;
 };
 
 // Si dos pines quedan a <= 56 px en pantalla, se agrupan. Así sus áreas
@@ -207,6 +246,8 @@ export default function PlacesMap({
   onPickLocation,
   onEditPlace,
   onDeletePlace,
+  onChangePhoto,
+  onRemovePhoto,
 }: PlacesMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -290,7 +331,12 @@ export default function PlacesMap({
           offset: 14,
           maxWidth: "280px",
         }).setDOMContent(
-          buildPopupContent(place, { onEditPlace, onDeletePlace }),
+          buildPopupContent(place, {
+            onEditPlace,
+            onDeletePlace,
+            onChangePhoto,
+            onRemovePhoto,
+          }),
         );
 
         return new Marker({ element: el, anchor: "center" })
@@ -342,7 +388,13 @@ export default function PlacesMap({
     });
 
     markersRef.current = markers;
-  }, [places, onEditPlace, onDeletePlace]);
+  }, [
+    places,
+    onEditPlace,
+    onDeletePlace,
+    onChangePhoto,
+    onRemovePhoto,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
