@@ -17,7 +17,7 @@ npm run build
 ## Configuración inicial (Fase 0)
 
 1. Crea un proyecto en [Supabase](https://supabase.com/dashboard) (región cercana, ej. `us-east-1`).
-2. En **SQL Editor**, ejecuta el contenido de [`supabase/migrations/0001_init.sql`](./supabase/migrations/0001_init.sql). Esto crea `categories`, `places`, triggers de `geom`/`updated_at`, RLS y las categorías por defecto.
+2. En **SQL Editor**, ejecuta el contenido de [`supabase/migrations/0001_init.sql`](./supabase/migrations/0001_init.sql). Esto crea `categories`, `places`, triggers de `geom`/`updated_at`, RLS y las categorías por defecto. Después ejecuta [`supabase/migrations/0002_storage.sql`](./supabase/migrations/0002_storage.sql) para crear el bucket privado `place-photos` y sus políticas RLS por usuario (necesario para las fotos de la Fase 2).
 3. En **Project Settings → API**, copia `Project URL` y la llave `anon public`.
 4. Copia `.env.example` a `.env.local` y colócalos:
 
@@ -79,7 +79,7 @@ Para ver pines en el mapa sin esperar al CRUD, ejecuta [`supabase/seed/phase1_te
 
 - [x] **Fase 0** — Scaffold Next.js, esquema SQL con RLS, auth con recuperación de contraseña.
 - [x] **Fase 1** — Mapa MapLibre (tiles OSM) centrado en CDMX, pines por categoría desde `places`, popup con datos y enlace a Google Maps, geolocalización y zoom.
-- [ ] **Fase 2** — CRUD de lugares, fotos a Storage, filtros por categoría.
+- [x] **Fase 2** — CRUD de lugares (modal adaptable a móvil, selección de ubicación en mapa o GPS), fotos en bucket privado de Supabase Storage con URLs firmadas, y filtros por categoría con checkboxes.
 - [ ] **Fase 3** — "Guardar aquí" con geolocalización.
 - [ ] **Fase 4** — PWA offline con Serwist + IndexedDB + Background Sync.
 - [ ] **Fase 5** — Nominatim y exportación JSON.

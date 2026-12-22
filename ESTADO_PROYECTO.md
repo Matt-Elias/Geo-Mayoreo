@@ -1,16 +1,16 @@
 # Estado del proyecto — punto de reanudación
 
-Última actualización: 20 de diciembre de 2026.
+Última actualización: 22 de diciembre de 2026.
 
 Este documento resume dónde nos quedamos para retomar sin perder contexto. No contiene llaves ni contraseñas: esas viven en `.env.local` (ignorado por Git) y en Supabase.
 
 ## Resumen rápido
 
 - **Repo:** `https://github.com/Matt-Elias/Geo-Mayoreo` (cuenta GitHub `Matt-Elias`).
-- **Fases completadas:** Fase 0 (auth + Supabase + esquema) y Fase 1 (mapa MapLibre con pines).
-- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
-- **Estado local:** rama `develop`; `.env.local` configurado; app probada localmente con login y 3 pines de ejemplo visibles.
-- **Siguiente fase:** Fase 2 — CRUD de lugares, fotos en Supabase Storage y filtros por categoría.
+- **Fases completadas:** Fase 0 (auth + Supabase + esquema), Fase 1 (mapa MapLibre con pines) y Fase 2 (CRUD de lugares, fotos privadas en Storage y filtros por categoría).
+- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 implementada en la rama `feature/fase-2-crud` (pendiente de PR y merge a `develop`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
+- **Estado local:** rama `feature/fase-2-crud`; `.env.local` configurado; app probada localmente con login y 3 pines de ejemplo visibles.
+- **Siguiente fase:** Fase 3 — botón "Guardar aquí" con `navigator.geolocation` y flujo "llenar ahora / llenar después" con estado `pendiente`.
 
 ## Configuración ya hecha (no repetir)
 
@@ -24,11 +24,13 @@ Este documento resume dónde nos quedamos para retomar sin perder contexto. No c
 - Seed `supabase/seed/phase1_test_places.sql` ejecutado con **Run without RLS**: 3 lugares de prueba insertados.
 - Llaves usadas: `Project URL` (sin `/rest/v1/`) y `Publishable key` en `.env.local`.
 
+### Pendiente inmediato de Supabase (Fase 2)
+- Ejecutar `supabase/migrations/0002_storage.sql` en el **SQL Editor**: crea el bucket privado `place-photos` (límite 10 MB, JPG/PNG/WebP/GIF) y políticas RLS para que cada usuario solo lea/escriba en su carpeta `<user_id>/`. Sin esto, el CRUD funciona pero las fotos fallarán.
+
 ### Pendiente opcional de Supabase
 
 - Plantilla **Reset Password** con `{{ .TokenHash }}` para que la recuperación funcione abriendo el correo en otro dispositivo (ver README).
 - SMTP propio (Resend/Brevo) para correos de recuperación fiables; el SMTP integrado de Supabase tiene límites de prueba.
-- Bucket de Storage para fotos (se crea en la Fase 2).
 
 ### Local
 
@@ -61,13 +63,17 @@ npm run build
 - Commits con Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `docs: ...`, `chore: ...`), imperativo y un cambio lógico por commit.
 - Nunca commitear `.env.local` ni llaves `secret`/`service_role`.
 
-Ramas pendientes de limpiar: `feature/fase-1-mapa` (ya mergeada; se puede borrar local y remota).
+- `feature/fase-1-mapa` ya fue borrada (local y remota). La limpieza de ramas `feature/*` se hace al mergear cada PR; el repo tiene activado **Delete head branch on merge** en GitHub.
 
 ## Arquitectura y archivos clave
 
 - `src/app/login`, `forgot-password`, `reset-password`, `auth/confirm`: flujo de auth con Supabase SSR.
 - `src/lib/supabase/`: clientes browser/server y refresco de sesión; `src/proxy.ts`: protección de rutas (Next 16 usa `proxy.ts`, no `middleware.ts`).
-- `src/components/places-map.tsx`: mapa MapLibre v6 con tiles OSM, marcadores HTML por color de categoría, popups seguros (`textContent`), geolocalización y zoom.
+- `src/components/places-map.tsx`: mapa MapLibre v6 con tiles OSM, marcadores HTML por color de categoría, popups seguros (`textContent`), foto firmada, botones Editar/Eliminar, geolocalización, modo de selección de ubicación y marcador de borrador.
+- `src/components/place-form-modal.tsx`: modal Tailwind adaptable a móvil para crear/editar lugares (nombre, categoría, tipo, mercado, URL de Google Maps, notas, coordenadas, GPS y foto).
+- `src/app/page.tsx`: carga de lugares/categorías, URLs firmadas de fotos, filtros por categoría, CRUD contra Supabase y manejo de fotos (subir/reemplazar/quitar).
+- `src/lib/storage.ts`: constantes del bucket privado `place-photos` (límite 10 MB, tipos permitidos, vigencia de URL firmada 24 h).
+- `supabase/migrations/0002_storage.sql`: bucket privado `place-photos` y políticas RLS en `storage.objects` por carpeta de usuario. `places.photo_url` guarda la **ruta** del objeto (no una URL pública).
 - `scripts/copy-maplibre-worker.mjs`: copia `maplibre-gl-worker.mjs` y `maplibre-gl-shared.mjs` a `public/vendor/maplibre-gl/` (ignorado por Git). Necesario por bug de worker de MapLibre v6 con Turbopack; `setWorkerUrl()` está en `places-map.tsx`.
 - `src/proxy.ts` excluye `vendor/` del auth para servir el worker.
 - `AGENTS.md` y `README.md` tienen convenciones y pasos detallados.
@@ -79,16 +85,17 @@ Ramas pendientes de limpiar: `feature/fase-1-mapa` (ya mergeada; se puede borrar
 - Los pines del mapa salen solo de la tabla `places`; no hay pines automáticos de monumentos.
 - MapLibre v6 con Next 16 Turbopack falla con `Worker failed to load` si se quita la copia del worker o el `setWorkerUrl()`.
 - `next.config.ts` usa `cacheComponents: true`; evitar leer cookies en Server Components de página sin Suspense/`connection()` (por eso el home carga datos en cliente).
+- Las fotos viven en el bucket **privado** `place-photos`; `photo_url` guarda la ruta `<user_id>/<uuid>.<ext>` y la app genera URLs firmadas temporales con `createSignedUrls` para mostrarlas.
+- Las rutas de fotos deben empezar con el `user_id` porque las políticas RLS de Storage usan `(storage.foldername(name))[1] = auth.uid()::text`.
 
 ## Próximos pasos
 
-### Fase 2 (siguiente a implementar) — rama `feature/fase-2-crud`
-
-- Formulario para crear/editar/eliminar lugares (nombre, categoría, tipo, mercado, notas, URL Google Maps, coordenadas).
-- Selección de ubicación en el mapa (click o GPS) para el formulario.
-- Bucket de fotos en Supabase Storage + políticas RLS por usuario; subir foto y guardar `photo_url`.
-- Filtros por categoría con checkboxes (mostrar/ocultar pines).
-- CRUD de categorías si se necesita.
+### Fase 2 (completada en `feature/fase-2-crud`)
+- Formulario crear/editar/eliminar lugares (nombre, categoría, tipo, mercado, notas, URL Google Maps, coordenadas, foto).
+- Selección de ubicación con clic en el mapa o GPS del navegador.
+- Bucket privado de fotos con RLS y URLs firmadas.
+- Filtros por categoría con checkboxes.
+- CRUD de categorías queda pendiente para después.
 
 ### Fase 3
 
