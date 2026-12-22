@@ -10,6 +10,7 @@ import {
   NavigationControl,
   Popup,
   setWorkerUrl,
+  type MapMouseEvent,
   type StyleSpecification,
 } from "maplibre-gl";
 import type { Place } from "@/lib/types/place";
@@ -39,9 +40,28 @@ function safeHttpUrl(value: string): string | null {
   return null;
 }
 
-function buildPopupContent(place: Place): HTMLElement {
+type PopupHandlers = {
+  onEditPlace?: (place: Place) => void;
+  onDeletePlace?: (place: Place) => void;
+};
+
+function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
   const root = document.createElement("div");
   root.className = "space-y-1 text-sm text-zinc-900";
+
+  if (place.photoSignedUrl) {
+    const src = safeHttpUrl(place.photoSignedUrl);
+    if (src) {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = place.name?.trim()
+        ? `Foto de ${place.name.trim()}`
+        : "Foto del lugar";
+      img.loading = "lazy";
+      img.className = "mb-2 h-36 w-full rounded-lg object-cover";
+      root.appendChild(img);
+    }
+  }
 
   const title = document.createElement("p");
   title.className = "font-semibold";
@@ -78,10 +98,63 @@ function buildPopupContent(place: Place): HTMLElement {
     }
   }
 
+  if (handlers.onEditPlace || handlers.onDeletePlace) {
+    const actions = document.createElement("div");
+    actions.className = "flex gap-2 pt-2";
+
+    if (handlers.onEditPlace) {
+      const editPlace = handlers.onEditPlace;
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.textContent = "Editar";
+      editButton.className =
+        "rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100";
+      editButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        editPlace(place);
+      });
+      actions.appendChild(editButton);
+    }
+
+    if (handlers.onDeletePlace) {
+      const deletePlace = handlers.onDeletePlace;
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.textContent = "Eliminar";
+      deleteButton.className =
+        "rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50";
+      deleteButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        deletePlace(place);
+      });
+      actions.appendChild(deleteButton);
+    }
+
+    root.appendChild(actions);
+  }
+
   return root;
 }
 
-export default function PlacesMap({ places }: { places: Place[] }) {
+type PlacesMapProps = {
+  places: Place[];
+  pickMode?: boolean;
+  draftLatitude?: number | null;
+  draftLongitude?: number | null;
+  onPickLocation?: (coords: { latitude: number; longitude: number }) => void;
+  onEditPlace?: (place: Place) => void;
+  onDeletePlace?: (place: Place) => void;
+};
+
+export default function PlacesMap({
+  places,
+  pickMode = false,
+  draftLatitude = null,
+  draftLongitude = null,
+  onPickLocation,
+  onEditPlace,
+  onDeletePlace,
+}: PlacesMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
@@ -154,7 +227,9 @@ export default function PlacesMap({ places }: { places: Place[] }) {
       const popup = new Popup({
         offset: 14,
         maxWidth: "280px",
-      }).setDOMContent(buildPopupContent(place));
+      }).setDOMContent(
+        buildPopupContent(place, { onEditPlace, onDeletePlace }),
+      );
 
       return new Marker({ element: el, anchor: "center" })
         .setLngLat([place.longitude, place.latitude])
@@ -171,7 +246,51 @@ export default function PlacesMap({ places }: { places: Place[] }) {
       });
       map.fitBounds(bounds, { padding: 64, maxZoom: 14, duration: 0 });
     }
-  }, [places]);
+  }, [places, onEditPlace, onDeletePlace]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const canvas = map.getCanvas();
+    canvas.style.cursor = pickMode ? "crosshair" : "";
+
+    if (!pickMode || !onPickLocation) {
+      return () => {
+        canvas.style.cursor = "";
+      };
+    }
+
+    const handleClick = (event: MapMouseEvent) => {
+      onPickLocation({
+        latitude: event.lngLat.lat,
+        longitude: event.lngLat.lng,
+      });
+    };
+    map.on("click", handleClick);
+
+    return () => {
+      map.off("click", handleClick);
+      canvas.style.cursor = "";
+    };
+  }, [pickMode, onPickLocation]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || draftLatitude === null || draftLongitude === null) return;
+
+    const el = document.createElement("div");
+    el.setAttribute("aria-hidden", "true");
+    el.className =
+      "h-5 w-5 rounded-full border-2 border-white bg-orange-500 shadow-md ring-4 ring-orange-500/30";
+    const marker = new Marker({ element: el, anchor: "center" })
+      .setLngLat([draftLongitude, draftLatitude])
+      .addTo(map);
+
+    return () => {
+      marker.remove();
+    };
+  }, [draftLatitude, draftLongitude]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }
