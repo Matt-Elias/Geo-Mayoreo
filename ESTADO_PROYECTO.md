@@ -7,9 +7,9 @@ Este documento resume dónde nos quedamos para retomar sin perder contexto. No c
 ## Resumen rápido
 
 - **Repo:** `https://github.com/Matt-Elias/Geo-Mayoreo` (cuenta GitHub `Matt-Elias`).
-- **Fases completadas:** Fase 0 (auth + Supabase + esquema), Fase 1 (mapa MapLibre con pines), Fase 2 (CRUD de lugares, fotos privadas en Storage y filtros por categoría) y Fase 3 (Guardar aquí, llenar ahora/después y pendientes).
-- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 mergeada en `develop` mediante PR #2 (merge commit `113d3e0`). Fase 3 mergeada en `develop` mediante PR #3 (merge commit `6713dd9`). Rediseño visual Nivel A implementado en `feature/mapa-visual` (pendiente de prueba y PR a `develop`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
-- **Estado local:** rama `feature/mapa-visual`; `.env.local` configurado; Fases 2 y 3 probadas por el usuario en local (CRUD, fotos, filtros, agrupación de pines, Guardar aquí y pendientes).
+- **Fases completadas:** Fase 0 (auth + Supabase + esquema), Fase 1 (mapa MapLibre con pines), Fase 2 (CRUD de lugares, fotos privadas en Storage y filtros por categoría), Fase 3 (Guardar aquí, llenar ahora/después y pendientes) y rediseño visual del mapa Nivel A (OpenFreeMap personalizado, pines con iconos, controles/chips/popups).
+- **Integración:** Fase 1 mergeada en `develop` mediante PR #1 (merge commit `9d2d553`). Fase 2 mergeada en `develop` mediante PR #2 (merge commit `113d3e0`). Fase 3 mergeada en `develop` mediante PR #3 (merge commit `6713dd9`). Rediseño visual Nivel A mergeado en `develop` mediante PR #4 (merge commit `e8fd97e`). `test`, `prod` y `main` siguen en el commit inicial `352d537` hasta que promovamos.
+- **Estado local:** rama `develop`, limpia y sincronizada con `origin/develop`; `.env.local` configurado; Fases 2 y 3 y rediseño visual Nivel A probados por el usuario en local.
 - **Siguiente fase:** Fase 4 — PWA offline con Serwist, IndexedDB (`idb`), Background Sync y cache de tiles.
 
 ## Configuración ya hecha (no repetir)
@@ -114,7 +114,8 @@ npm run build
 - Sin migración SQL nueva: `places.status`, `name` y `category_id` ya lo soportaban desde `0001_init.sql`.
 - La cola offline en IndexedDB (cuando no hay red) queda para Fase 4.
 
-### Rediseño visual del mapa — Nivel A (rama `feature/mapa-visual`; pendiente de prueba y merge)
+### Rediseño visual del mapa — Nivel A (completado y mergeado en `develop`)
+- Mergeado con PR #4 (merge commit `e8fd97e`); rama `feature/mapa-visual` eliminada en local y remoto. Probado y aprobado por el usuario.
 - Basemap vectorial OpenFreeMap Positron con paleta personalizada (fondo crema, calles blancas, autopistas arena, parques/agua pastel, etiquetas suaves, sin POIs ni API key).
 - Pines circulares con icono blanco sobre el color de la categoría; pendientes en círculo ámbar con borde punteado e icono de reloj; borrador en zinc; clústeres blancos con borde de color (ámbar si hay pendientes).
 - Controles circulares flotantes, chips de categoría con iconos y estado activo neutro oscuro, popup tipo tarjeta redondeada con botones píldora y atribución compacta abajo a la izquierda.

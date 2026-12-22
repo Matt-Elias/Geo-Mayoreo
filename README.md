@@ -83,4 +83,4 @@ Para ver pines en el mapa sin esperar al CRUD, ejecuta [`supabase/seed/phase1_te
 - [x] **Fase 3** — "Guardar aquí" con geolocalización y flujo "llenar ahora / llenar después" con lugares pendientes (mergeada en `develop` con PR #3).
 - [ ] **Fase 4** — PWA offline con Serwist + IndexedDB + Background Sync.
 - [ ] **Fase 5** — Nominatim y exportación JSON.
-- [ ] **Rediseño visual del mapa (Nivel A)** — basemap OpenFreeMap personalizado, pines con iconos por categoría, controles circulares, chips con iconos y popups redondeados (implementado en `feature/mapa-visual`, pendiente de prueba/merge).
+- [x] **Rediseño visual del mapa (Nivel A)** — basemap OpenFreeMap personalizado, pines con iconos por categoría, controles circulares, chips con iconos y popups redondeados (mergeado en `develop` con PR #4).
