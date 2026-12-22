@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AttributionControl,
   GeolocateControl,
   getVersion,
   LngLatBounds,
@@ -13,6 +14,11 @@ import {
   type MapMouseEvent,
   type StyleSpecification,
 } from "maplibre-gl";
+import { getCategoryIconSvgMarkup } from "@/lib/category-icons";
+import {
+  fetchCustomMapStyle,
+  OPENFREEMAP_STYLE_URL,
+} from "@/lib/map-style";
 import type { Place } from "@/lib/types/place";
 
 const CDMX_CENTER: [number, number] = [-99.1332, 19.4326];
@@ -47,9 +53,12 @@ type PopupHandlers = {
   onRemovePhoto?: (place: Place) => void;
 };
 
+const POPUP_SECONDARY_BUTTON_CLASS =
+  "rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100";
+
 function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
   const root = document.createElement("div");
-  root.className = "space-y-1 text-sm text-zinc-900";
+  root.className = "space-y-1.5 text-sm text-zinc-900";
 
   if (place.photoSignedUrl) {
     const src = safeHttpUrl(place.photoSignedUrl);
@@ -60,13 +69,14 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
         ? `Foto de ${place.name.trim()}`
         : "Foto del lugar";
       img.loading = "lazy";
-      img.className = "mb-2 h-36 w-full rounded-lg object-cover";
+      img.className = "mb-2 h-36 w-full rounded-xl object-cover";
       root.appendChild(img);
     }
   }
 
   const title = document.createElement("p");
-  title.className = "font-semibold";
+  title.className =
+    "text-[15px] font-semibold leading-snug tracking-tight text-zinc-900";
   title.textContent =
     place.name?.trim() ||
     (place.status === "pendiente" ? "Lugar pendiente" : "Lugar sin nombre");
@@ -75,8 +85,11 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
   if (place.status === "pendiente") {
     const statusEl = document.createElement("span");
     statusEl.className =
-      "inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800";
-    statusEl.textContent = "Pendiente de completar";
+      "inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800";
+    statusEl.innerHTML = getCategoryIconSvgMarkup("clock", "h-3 w-3");
+    const statusText = document.createElement("span");
+    statusText.textContent = "Pendiente de completar";
+    statusEl.appendChild(statusText);
     root.appendChild(statusEl);
   }
 
@@ -92,7 +105,7 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
 
   if (place.notes?.trim()) {
     const notesEl = document.createElement("p");
-    notesEl.className = "text-zinc-700";
+    notesEl.className = "text-[13px] leading-snug text-zinc-700";
     notesEl.textContent = place.notes.trim();
     root.appendChild(notesEl);
   }
@@ -105,7 +118,8 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "Abrir en Google Maps ↗";
-      link.className = "inline-block pt-1 font-medium text-blue-600 underline";
+      link.className =
+        "inline-block pt-1 text-[13px] font-medium text-zinc-800 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950";
       root.appendChild(link);
     }
   }
@@ -117,7 +131,7 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
     handlers.onRemovePhoto
   ) {
     const actions = document.createElement("div");
-    actions.className = "flex flex-wrap gap-2 pt-2";
+    actions.className = "flex flex-wrap gap-2 pt-2.5";
 
     if (handlers.onEditPlace) {
       const editPlace = handlers.onEditPlace;
@@ -126,7 +140,7 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
       editButton.textContent =
         place.status === "pendiente" ? "Completar" : "Editar";
       editButton.className =
-        "rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100";
+        "rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-zinc-800";
       editButton.addEventListener("click", (event) => {
         event.stopPropagation();
         editPlace(place);
@@ -141,8 +155,7 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
       changeButton.textContent = place.photo_url
         ? "Cambiar foto"
         : "Agregar foto";
-      changeButton.className =
-        "rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100";
+      changeButton.className = POPUP_SECONDARY_BUTTON_CLASS;
       changeButton.addEventListener("click", (event) => {
         event.stopPropagation();
         changePhoto(place);
@@ -156,7 +169,7 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
       removeButton.type = "button";
       removeButton.textContent = "Quitar foto";
       removeButton.className =
-        "rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50";
+        "rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-medium text-amber-800 shadow-sm transition-colors hover:bg-amber-50";
       removeButton.addEventListener("click", (event) => {
         event.stopPropagation();
         removePhoto(place);
@@ -170,7 +183,7 @@ function buildPopupContent(place: Place, handlers: PopupHandlers): HTMLElement {
       deleteButton.type = "button";
       deleteButton.textContent = "Eliminar";
       deleteButton.className =
-        "rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50";
+        "rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 shadow-sm transition-colors hover:bg-red-50";
       deleteButton.addEventListener("click", (event) => {
         event.stopPropagation();
         deletePlace(place);
@@ -199,7 +212,8 @@ type PlacesMapProps = {
 // Si dos pines quedan a <= 56 px en pantalla, se agrupan. Así sus áreas
 // táctiles de 44 px tampoco se enciman entre grupos.
 const CLUSTER_RADIUS_PX = 56;
-const MARKER_HIT_SIZE_CLASS = "group flex h-11 w-11 cursor-pointer items-center justify-center";
+const MARKER_HIT_SIZE_CLASS =
+  "group flex h-11 w-11 cursor-pointer items-center justify-center";
 
 type GroupedPlace = {
   place: Place;
@@ -263,54 +277,64 @@ export default function PlacesMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
+  const [mapGeneration, setMapGeneration] = useState(0);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    const container = containerRef.current;
+    if (!container || mapRef.current) return;
 
-    const style: StyleSpecification = {
-      version: 8,
-      sources: {
-        osm: {
-          type: "raster",
-          tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-          tileSize: 256,
-          maxzoom: 19,
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        },
-      },
-      layers: [
-        {
-          id: "osm",
-          type: "raster",
-          source: "osm",
-        },
-      ],
-    };
+    let cancelled = false;
+    const controller = new AbortController();
 
-    const map = new MapLibreMap({
-      container: containerRef.current,
-      style,
-      center: CDMX_CENTER,
-      zoom: 11,
-    });
+    async function initMap() {
+      let style: StyleSpecification | string = OPENFREEMAP_STYLE_URL;
+      try {
+        style = await fetchCustomMapStyle(controller.signal);
+      } catch (error) {
+        if (controller.signal.aborted || cancelled) return;
+        console.error("No se pudo cargar el estilo del mapa:", error);
+      }
+      if (cancelled || !container) return;
 
-    map.addControl(new NavigationControl(), "top-right");
-    map.addControl(
-      new GeolocateControl({
-        positionOptions: { enableHighAccuracy: true },
-        trackUserLocation: false,
-      }),
-      "top-right",
-    );
+      const map = new MapLibreMap({
+        container,
+        style,
+        center: CDMX_CENTER,
+        zoom: 11,
+        attributionControl: false,
+      });
 
-    mapRef.current = map;
+      map.addControl(
+        new NavigationControl({ showCompass: false }),
+        "top-right",
+      );
+      map.addControl(
+        new GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+          trackUserLocation: false,
+        }),
+        "top-right",
+      );
+      map.addControl(
+        new AttributionControl({ compact: true }),
+        "bottom-left",
+      );
+
+      mapRef.current = map;
+      setMapGeneration((generation) => generation + 1);
+    }
+
+    void initMap();
 
     return () => {
+      cancelled = true;
+      controller.abort();
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
-      map.remove();
-      mapRef.current = null;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
     };
   }, []);
 
@@ -338,19 +362,24 @@ export default function PlacesMap({
         );
         el.className = MARKER_HIT_SIZE_CLASS;
 
-        const dot = document.createElement("span");
+        const badge = document.createElement("span");
         if (place.status === "pendiente") {
-          dot.className =
-            "block h-5 w-5 rounded-full border-2 border-dashed border-amber-600 bg-amber-100 shadow-md transition-transform group-hover:scale-125 group-focus-visible:ring-2 group-focus-visible:ring-amber-600";
+          badge.className =
+            "flex h-8 w-8 items-center justify-center rounded-full border-2 border-dashed border-amber-500 bg-amber-50 text-amber-700 shadow-[0_4px_10px_rgba(24,24,27,0.18)] transition-transform duration-150 group-hover:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-amber-500";
+          badge.innerHTML = getCategoryIconSvgMarkup("clock", "h-4 w-4");
         } else {
-          dot.className =
-            "block h-5 w-5 rounded-full border-2 border-white shadow-md transition-transform group-hover:scale-125 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
-          dot.style.backgroundColor = place.categories?.color ?? "#18181b";
+          badge.className =
+            "flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-white shadow-[0_4px_10px_rgba(24,24,27,0.22)] transition-transform duration-150 group-hover:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
+          badge.style.backgroundColor = place.categories?.color ?? "#18181b";
+          badge.innerHTML = getCategoryIconSvgMarkup(
+            place.categories?.icon,
+            "h-4 w-4",
+          );
         }
-        el.appendChild(dot);
+        el.appendChild(badge);
 
         const popup = new Popup({
-          offset: 14,
+          offset: 18,
           maxWidth: "280px",
         }).setDOMContent(
           buildPopupContent(place, {
@@ -387,11 +416,17 @@ export default function PlacesMap({
       const hasPending = group.points.some(
         ({ place }) => place.status === "pendiente",
       );
+      const firstCategoryColor = group.points.find(
+        ({ place }) => place.categories?.color,
+      )?.place.categories?.color;
+      const ringColor = hasPending
+        ? "#F59E0B"
+        : (firstCategoryColor ?? "#18181B");
 
       const badge = document.createElement("span");
-      badge.className = `flex h-9 min-w-9 items-center justify-center rounded-full border-2 border-white bg-zinc-900 px-1.5 text-xs font-semibold text-white shadow-md transition-transform group-hover:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900 ${
-        hasPending ? "ring-2 ring-amber-400 ring-offset-1" : ""
-      }`;
+      badge.className =
+        "flex h-10 min-w-10 items-center justify-center rounded-full border-[3px] bg-white/95 px-2.5 text-sm font-bold text-zinc-900 shadow-[0_6px_16px_rgba(24,24,27,0.2)] backdrop-blur transition-transform duration-150 group-hover:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
+      badge.style.borderColor = ringColor;
       badge.textContent = count > 99 ? "99+" : String(count);
       el.appendChild(badge);
 
@@ -436,7 +471,7 @@ export default function PlacesMap({
       });
       map.fitBounds(bounds, { padding: 64, maxZoom: 14, duration: 0 });
     }
-  }, [places, renderMarkers]);
+  }, [places, renderMarkers, mapGeneration]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -458,7 +493,7 @@ export default function PlacesMap({
       map.off("resize", handleViewChange);
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [renderMarkers]);
+  }, [renderMarkers, mapGeneration]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -485,7 +520,7 @@ export default function PlacesMap({
       map.off("click", handleClick);
       canvas.style.cursor = "";
     };
-  }, [pickMode, onPickLocation]);
+  }, [pickMode, onPickLocation, mapGeneration]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -494,7 +529,7 @@ export default function PlacesMap({
     const el = document.createElement("div");
     el.setAttribute("aria-hidden", "true");
     el.className =
-      "h-5 w-5 rounded-full border-2 border-white bg-orange-500 shadow-md ring-4 ring-orange-500/30";
+      "h-6 w-6 rounded-full border-2 border-white bg-zinc-900 shadow-[0_4px_12px_rgba(24,24,27,0.3)] ring-4 ring-zinc-900/20";
     const marker = new Marker({ element: el, anchor: "center" })
       .setLngLat([draftLongitude, draftLatitude])
       .addTo(map);
@@ -502,7 +537,12 @@ export default function PlacesMap({
     return () => {
       marker.remove();
     };
-  }, [draftLatitude, draftLongitude]);
+  }, [draftLatitude, draftLongitude, mapGeneration]);
 
-  return <div ref={containerRef} className="h-full w-full" />;
+  return (
+    <div
+      ref={containerRef}
+      className="h-full w-full bg-[#F4F1EB]"
+    />
+  );
 }

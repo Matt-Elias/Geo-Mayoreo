@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import LocationChoiceModal from "@/components/location-choice-modal";
 import PlaceFormModal from "@/components/place-form-modal";
 import PlacesMap from "@/components/places-map-dynamic";
+import { CategoryIcon } from "@/lib/category-icons";
 import {
   ALLOWED_PLACE_PHOTO_TYPES,
   PLACE_PHOTO_MAX_BYTES,
@@ -150,7 +151,7 @@ export default function Home() {
       const { data, error } = await supabase
         .from("places")
         .select(
-          "id, name, type, market_name, google_maps_url, photo_url, notes, latitude, longitude, status, category_id, categories(id, name, color)",
+          "id, name, type, market_name, google_maps_url, photo_url, notes, latitude, longitude, status, category_id, categories(id, name, color, icon)",
         )
         .order("created_at", { ascending: false });
 
@@ -858,11 +859,13 @@ export default function Home() {
         className="hidden"
         onChange={handleDirectPhotoInputChange}
       />
-      <header className="z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950">
+      <header className="z-10 flex items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/90 px-4 py-2.5 backdrop-blur dark:border-zinc-800/80 dark:bg-zinc-950/90">
         <div className="min-w-0">
-          <h1 className="font-semibold tracking-tight">Mayoreo CDMX</h1>
+          <h1 className="truncate text-[15px] font-semibold tracking-tight">
+            Mayoreo CDMX
+          </h1>
           {email && (
-            <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
               {email}
             </p>
           )}
@@ -891,8 +894,8 @@ export default function Home() {
       </header>
 
       {(categories.length > 0 || categoriesError) && (
-        <div className="z-10 flex items-center gap-2 overflow-x-auto border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-800 dark:bg-zinc-950">
-          <span className="shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+        <div className="no-scrollbar z-10 flex items-center gap-2 overflow-x-auto border-b border-zinc-200/80 bg-white/90 px-4 py-2.5 backdrop-blur dark:border-zinc-800/80 dark:bg-zinc-950/90">
+          <span className="shrink-0 pr-0.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             Categorías
           </span>
           {categoriesError ? (
@@ -915,10 +918,10 @@ export default function Home() {
                   title={
                     visible ? "Ocultar en el mapa" : "Mostrar en el mapa"
                   }
-                  className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-all ${
                     visible
-                      ? "border-zinc-300 bg-white text-zinc-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100"
-                      : "border-zinc-200 bg-zinc-50 text-zinc-400 line-through dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-600"
+                      ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
+                      : "border-zinc-200 bg-white/95 text-zinc-500 opacity-70 hover:opacity-100 dark:border-zinc-800 dark:bg-zinc-900/95 dark:text-zinc-400"
                   }`}
                 >
                   <input
@@ -928,9 +931,13 @@ export default function Home() {
                     onChange={() => toggleCategory(category.id)}
                   />
                   <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    className="h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: category.color }}
                     aria-hidden="true"
+                  />
+                  <CategoryIcon
+                    name={category.icon}
+                    className="h-3.5 w-3.5 shrink-0"
                   />
                   <span>{category.name}</span>
                 </label>

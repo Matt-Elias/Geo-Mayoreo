@@ -2,6 +2,7 @@ export type PlaceCategory = {
   id: string;
   name: string;
   color: string;
+  icon: string;
 };
 
 export type Place = {
