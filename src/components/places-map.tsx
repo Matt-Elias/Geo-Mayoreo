@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   GeolocateControl,
   getVersion,
@@ -146,6 +146,59 @@ type PlacesMapProps = {
   onDeletePlace?: (place: Place) => void;
 };
 
+// Si dos pines quedan a <= 56 px en pantalla, se agrupan. Así sus áreas
+// táctiles de 44 px tampoco se enciman entre grupos.
+const CLUSTER_RADIUS_PX = 56;
+const MARKER_HIT_SIZE_CLASS = "group flex h-11 w-11 cursor-pointer items-center justify-center";
+
+type GroupedPlace = {
+  place: Place;
+  x: number;
+  y: number;
+};
+
+type PlaceGroup = {
+  points: GroupedPlace[];
+  x: number;
+  y: number;
+};
+
+function groupPlacesByScreenDistance(
+  map: MapLibreMap,
+  places: Place[],
+): PlaceGroup[] {
+  const groups: PlaceGroup[] = [];
+
+  for (const place of places) {
+    const point = map.project([place.longitude, place.latitude]);
+    let targetGroup: PlaceGroup | undefined;
+
+    for (const group of groups) {
+      const dx = point.x - group.x;
+      const dy = point.y - group.y;
+      if (dx * dx + dy * dy <= CLUSTER_RADIUS_PX * CLUSTER_RADIUS_PX) {
+        targetGroup = group;
+        break;
+      }
+    }
+
+    if (targetGroup) {
+      targetGroup.points.push({ place, x: point.x, y: point.y });
+      const count = targetGroup.points.length;
+      targetGroup.x += (point.x - targetGroup.x) / count;
+      targetGroup.y += (point.y - targetGroup.y) / count;
+    } else {
+      groups.push({
+        points: [{ place, x: point.x, y: point.y }],
+        x: point.x,
+        y: point.y,
+      });
+    }
+  }
+
+  return groups;
+}
+
 export default function PlacesMap({
   places,
   pickMode = false,
@@ -209,35 +262,93 @@ export default function PlacesMap({
     };
   }, []);
 
-  useEffect(() => {
+  const renderMarkers = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
 
     markersRef.current.forEach((marker) => marker.remove());
     markersRef.current = [];
 
-    const markers = places.map((place) => {
+    if (places.length === 0) return;
+
+    const groups = groupPlacesByScreenDistance(map, places);
+    const markers = groups.map((group) => {
+      if (group.points.length === 1) {
+        const { place } = group.points[0];
+        const el = document.createElement("button");
+        el.type = "button";
+        el.setAttribute("aria-label", place.name?.trim() || "Lugar guardado");
+        el.className = MARKER_HIT_SIZE_CLASS;
+
+        const dot = document.createElement("span");
+        dot.className =
+          "block h-5 w-5 rounded-full border-2 border-white shadow-md transition-transform group-hover:scale-125 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
+        dot.style.backgroundColor = place.categories?.color ?? "#18181b";
+        el.appendChild(dot);
+
+        const popup = new Popup({
+          offset: 14,
+          maxWidth: "280px",
+        }).setDOMContent(
+          buildPopupContent(place, { onEditPlace, onDeletePlace }),
+        );
+
+        return new Marker({ element: el, anchor: "center" })
+          .setLngLat([place.longitude, place.latitude])
+          .setPopup(popup)
+          .addTo(map);
+      }
+
+      const count = group.points.length;
+      const avgLng =
+        group.points.reduce((sum, item) => sum + item.place.longitude, 0) /
+        count;
+      const avgLat =
+        group.points.reduce((sum, item) => sum + item.place.latitude, 0) /
+        count;
+
       const el = document.createElement("button");
       el.type = "button";
-      el.setAttribute("aria-label", place.name?.trim() || "Lugar guardado");
-      el.className =
-        "block h-5 w-5 cursor-pointer rounded-full border-2 border-white shadow-md transition-transform hover:scale-125";
-      el.style.backgroundColor = place.categories?.color ?? "#18181b";
-
-      const popup = new Popup({
-        offset: 14,
-        maxWidth: "280px",
-      }).setDOMContent(
-        buildPopupContent(place, { onEditPlace, onDeletePlace }),
+      el.setAttribute(
+        "aria-label",
+        `Grupo de ${count} lugares. Toca para acercar y verlos.`,
       );
+      el.title = `${count} lugares aquí`;
+      el.className = MARKER_HIT_SIZE_CLASS;
+
+      const badge = document.createElement("span");
+      badge.className =
+        "flex h-9 min-w-9 items-center justify-center rounded-full border-2 border-white bg-zinc-900 px-1.5 text-xs font-semibold text-white shadow-md transition-transform group-hover:scale-110 group-focus-visible:ring-2 group-focus-visible:ring-zinc-900";
+      badge.textContent = count > 99 ? "99+" : String(count);
+      el.appendChild(badge);
+
+      const groupPoints = group.points;
+      el.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const bounds = new LngLatBounds();
+        groupPoints.forEach(({ place }) => {
+          bounds.extend([place.longitude, place.latitude]);
+        });
+        map.fitBounds(bounds, {
+          padding: 72,
+          maxZoom: Math.min(map.getZoom() + 3, 17),
+          duration: 450,
+        });
+      });
 
       return new Marker({ element: el, anchor: "center" })
-        .setLngLat([place.longitude, place.latitude])
-        .setPopup(popup)
+        .setLngLat([avgLng, avgLat])
         .addTo(map);
     });
 
     markersRef.current = markers;
+  }, [places, onEditPlace, onDeletePlace]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    renderMarkers();
 
     if (places.length > 0) {
       const bounds = new LngLatBounds();
@@ -246,7 +357,29 @@ export default function PlacesMap({
       });
       map.fitBounds(bounds, { padding: 64, maxZoom: 14, duration: 0 });
     }
-  }, [places, onEditPlace, onDeletePlace]);
+  }, [places, renderMarkers]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    let frame: number | null = null;
+    const handleViewChange = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        renderMarkers();
+      });
+    };
+
+    map.on("zoomend", handleViewChange);
+    map.on("resize", handleViewChange);
+    return () => {
+      map.off("zoomend", handleViewChange);
+      map.off("resize", handleViewChange);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [renderMarkers]);
 
   useEffect(() => {
     const map = mapRef.current;
